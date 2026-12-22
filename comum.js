@@ -7,9 +7,11 @@ const diaBR=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
 let tT;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tT);tT=setTimeout(()=>e.hidden=true,4500)}
 const ERR={link_invalido:'Este link não vale mais. Peça um novo à padaria.',numero_errado:'Este número não é deste cliente. Confira a sacola.',foto_obrigatoria:'Falta a foto.',dia_ja_comecou:'As entregas deste dia já começaram, não dá para importar por cima.',saida_invalida:'Esta saída já terminou ou não é de hoje.',parada_invalida:'Esta entrega mudou de entregador ou não é de hoje.',dados_incompletos:'Preencha número do pedido (4 ou mais dígitos), cliente e endereço.',ja_entregue:'Este pedido já foi entregue.'};
 const msgErro=e=>ERR[e.message]||(e.rede?'Sem internet agora.':'Não deu certo: '+e.message);
-async function rpc(f,a){let r;try{const h={'content-type':'application/json',apikey:CFG.key};if(CFG.key.startsWith('ey'))h.authorization='Bearer '+CFG.key;
-  r=await fetch(CFG.url+'/rest/v1/rpc/'+f,{method:'POST',headers:h,body:JSON.stringify(a)})}catch(e){const x=new Error('rede');x.rede=true;throw x}
- const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+// as chamadas do entregador podem ser repetidas sem risco (o banco ignora reenvio), então uma queda de conexão ganha nova tentativa na hora
+async function rpc(f,a){try{return await rpc1(f,a)}catch(e){if(!e.rede||!f.startsWith('ent_')||!navigator.onLine)throw e;await new Promise(r=>setTimeout(r,1500));return rpc1(f,a)}}
+async function rpc1(f,a){let r;const lim=new AbortController(),tm=setTimeout(()=>lim.abort(),40000);try{const h={'content-type':'application/json',apikey:CFG.key};if(CFG.key.startsWith('ey'))h.authorization='Bearer '+CFG.key;
+  r=await fetch(CFG.url+'/rest/v1/rpc/'+f,{method:'POST',headers:h,body:JSON.stringify(a),signal:lim.signal})}catch(e){clearTimeout(tm);const x=new Error('rede');x.rede=true;throw x}
+ let t;try{t=await r.text()}catch(e){const x=new Error('rede');x.rede=true;throw x}finally{clearTimeout(tm)}let j=null;try{j=t?JSON.parse(t):null}catch(e){}
  if(!r.ok){const x=new Error(j?.message||'erro '+r.status);x.rede=r.status>=500||r.status==429;throw x}return j}
 const fim=s=>s.status!='pendente';
 // previsão de horário de cada parada, a partir do plano e do que já aconteceu
