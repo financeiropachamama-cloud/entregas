@@ -1,0 +1,29 @@
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"'`]/g,c=>'&#'+c.charCodeAt(0)+';');
+const COR=['#5b3a29','#b23a48','#00707f','#a35f00','#5b4b9a','#2f6b2f'];
+const hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m)%60).padStart(2,'0');
+const FUSO='America/Recife',hora=t=>t?new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:FUSO}):'';
+const horaS=t=>t?new Date(t).toLocaleTimeString('pt-BR',{timeZone:FUSO}):'',minu=t=>{const[a,b]=hora(t).split(':').map(Number);return a*60+b};
+const diaBR=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
+let tT;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tT);tT=setTimeout(()=>e.hidden=true,4500)}
+const ERR={link_invalido:'Este link não vale mais. Peça um novo à padaria.',numero_errado:'Este número não é deste cliente. Confira a sacola.',foto_obrigatoria:'Falta a foto.',dia_ja_comecou:'As entregas deste dia já começaram, não dá para importar por cima.',saida_invalida:'Esta saída já terminou ou não é de hoje.',parada_invalida:'Esta entrega mudou de entregador ou não é de hoje.',dados_incompletos:'Preencha número do pedido (4 ou mais dígitos), cliente e endereço.',ja_entregue:'Este pedido já foi entregue.'};
+const msgErro=e=>ERR[e.message]||(e.rede?'Sem internet agora.':'Não deu certo: '+e.message);
+async function rpc(f,a){let r;try{const h={'content-type':'application/json',apikey:CFG.key};if(CFG.key.startsWith('ey'))h.authorization='Bearer '+CFG.key;
+  r=await fetch(CFG.url+'/rest/v1/rpc/'+f,{method:'POST',headers:h,body:JSON.stringify(a)})}catch(e){const x=new Error('rede');x.rede=true;throw x}
+ const t=await r.text();let j=null;try{j=t?JSON.parse(t):null}catch(e){}
+ if(!r.ok){const x=new Error(j?.message||'erro '+r.status);x.rede=r.status>=500||r.status==429;throw x}return j}
+const fim=s=>s.status!='pendente';
+// previsão de horário de cada parada, a partir do plano e do que já aconteceu
+function prever(saidas,cfg,ehHoje){const c=cfg||{inicio:840,parada:8,recarga:10},ag=ehHoje?minu(new Date()):-1,ant={};
+ [...saidas].sort((a,b)=>a.e-b.e||a.j-b.j).forEach(v=>{const st=v.st.filter(s=>s.status!='cancelada');
+  if(!st.length){v.dep=v.ret=ant[v.e]??c.inicio;return}
+  let t=Math.max(ant[v.e]==null?-1e9:ant[v.e]+c.recarga,(st[0].de==840?c.inicio:st[0].de)-st[0].lg);if(v.saiu)t=minu(v.saiu);else if(ag>t)t=ag;v.dep=t;v.nx=null;
+  st.forEach((s,i)=>{if(fim(s)){s.eta=t=minu(s.feito)}else{t+=+s.lg;if(!v.saiu)t=Math.max(t,s.de==840?c.inicio:s.de);else if(!v.nx){v.nx=s;if(ag>t)t=ag}s.eta=t;t+=st[i+1]?.junto?0:c.parada}
+   s.atraso=Math.max(0,Math.round(s.eta-s.ate))});
+  t+=+v.vb;if(v.voltou)t=minu(v.voltou);v.ret=t;ant[v.e]=t})}
+const endereco=s=>`${s.rua}${s.bai?' - '+s.bai:''}, Recife - PE`;
+const linkMaps=s=>'https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination='+encodeURIComponent(endereco(s));
+const linkWaze=s=>s.lat!=null?`https://waze.com/ul?ll=${s.lat},${s.lng}&navigate=yes`:'https://waze.com/ul?navigate=yes&q='+encodeURIComponent(endereco(s));
+function iniciar(){const m=location.hash.match(/^#([ep])=([\w-]{8,})$/);
+ if(!m){$('app').innerHTML='<div class="ent"><header><h1>Entregas Pacha Mama</h1></header><div class="card"><h2>Abra pelo seu link</h2><p>Use o link completo que a padaria enviou no WhatsApp.</p></div></div>';return}
+ m[1]=='e'?Entregador(m[2]):Painel(m[2])}
+addEventListener('hashchange',()=>location.reload());
