@@ -1,5 +1,5 @@
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"'`]/g,c=>'&#'+c.charCodeAt(0)+';');
-const COR=['#5b3a29','#b23a48','#00707f','#a35f00','#5b4b9a','#b23a48','#00707f'];
+const COR=['#5b3a29','#b23a48','#00707f','#a35f00','#5b4b9a','#b23a48','#00707f'];for(let i=7;i<21;i++)COR[i]=COR[1+(i-7)%4];
 const hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m)%60).padStart(2,'0');
 const FUSO='America/Recife',hora=t=>t?new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:FUSO}):'';
 const horaS=t=>t?new Date(t).toLocaleTimeString('pt-BR',{timeZone:FUSO}):'',minu=t=>{const[a,b]=hora(t).split(':').map(Number);return a*60+b};
