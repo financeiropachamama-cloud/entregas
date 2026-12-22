@@ -5,7 +5,7 @@ const FUSO='America/Recife',hora=t=>t?new Date(t).toLocaleTimeString('pt-BR',{ho
 const horaS=t=>t?new Date(t).toLocaleTimeString('pt-BR',{timeZone:FUSO}):'',minu=t=>{const[a,b]=hora(t).split(':').map(Number);return a*60+b};
 const diaBR=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
 let tT;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tT);tT=setTimeout(()=>e.hidden=true,4500)}
-const ERR={link_invalido:'Este link não vale mais. Peça um novo à padaria.',numero_errado:'Este número não é deste cliente. Confira a sacola.',foto_obrigatoria:'Falta a foto.',saida_ja_saiu:'O entregador já saiu com essa saída.',dia_ja_comecou:'As entregas deste dia já começaram, não dá para importar por cima.',saida_invalida:'Esta saída já terminou ou não é de hoje.',parada_invalida:'Esta entrega mudou de entregador ou não é de hoje.',dados_incompletos:'Preencha número do pedido (4 ou mais dígitos), cliente e endereço.',ja_entregue:'Este pedido já foi entregue.'};
+const ERR={link_invalido:'Este link não vale mais. Peça um novo à padaria.',numero_errado:'Este número não é deste cliente. Confira a sacola.',foto_obrigatoria:'Falta a foto.',saida_ja_saiu:'O entregador já saiu com essa saída.',dia_ja_comecou:'As entregas deste dia já começaram, não dá para importar por cima.',saida_invalida:'Esta saída já terminou ou não é de hoje.',parada_invalida:'Esta entrega mudou de entregador ou não é de hoje.',dados_incompletos:'Preencha número do pedido (4 ou mais dígitos), cliente e endereço.',ja_entregue:'Este pedido já foi entregue.',rota_mudou:'A rota mudou enquanto você escolhia. Calcule de novo.',nao_da_para_desfazer:'Não dá mais para desfazer: alguém já saiu ou a rota mudou depois.',horario_invalido:'Confira o horário.'};
 const msgErro=e=>ERR[e.message]||(e.rede?'Sem internet agora.':'Não deu certo: '+e.message);
 // as chamadas do entregador podem ser repetidas sem risco (o banco ignora reenvio), então uma queda de conexão ganha nova tentativa na hora
 async function rpc(f,a){try{return await rpc1(f,a)}catch(e){if(!e.rede||!f.startsWith('ent_')||!navigator.onLine)throw e;await new Promise(r=>setTimeout(r,1500));return rpc1(f,a)}}
@@ -18,15 +18,15 @@ const fim=s=>s.status!='pendente';
 function prever(saidas,cfg,ehHoje){const c=cfg||{inicio:840,parada:8,recarga:10},ag=ehHoje?minu(new Date()):-1,ant={},turno=saidas.some(v=>v.sp!=null);
  [...saidas].sort((a,b)=>a.e-b.e||!a.saiu-!b.saiu||(a.saiu&&b.saiu?new Date(a.saiu)-new Date(b.saiu):a.j-b.j)).forEach(v=>{const st=v.st.filter(s=>s.status!='cancelada');
   if(!st.length){v.dep=v.ret=ant[v.e]??c.inicio;return}
-  let t=Math.max(ant[v.e]==null?-1e9:ant[v.e]+c.recarga,turno?v.sp??-1e9:(st[0].de==840?c.inicio:st[0].de)-st[0].lg);if(t<0)t=c.inicio;if(v.saiu)t=minu(v.saiu);else if(ag>t)t=ag;v.dep=t;v.nx=null;
+  let t=Math.max(ant[v.e]==null?-1e9:ant[v.e]+c.recarga,turno?v.sp??-1e9:(st[0].de==840?c.inicio:st[0].de)-st[0].lg);if(t<0)t=c.inicio;if(v.saiu)t=minu(v.saiu);else{if(ag>t)t=ag;st.forEach(s=>{if(s.pronto>t)t=s.pronto})}v.dep=t;v.nx=null;
   st.forEach((s,i)=>{if(fim(s)){s.eta=t=minu(s.feito)}else{t+=+s.lg;if(!v.saiu&&!turno)t=Math.max(t,s.de==840?c.inicio:s.de);else if(!v.nx){v.nx=s;if(ag>t)t=ag}s.eta=t;t+=st[i+1]?.junto?0:c.parada}
    s.atraso=Math.max(0,Math.round(s.eta-s.ate));s.cedo=turno&&!fim(s)&&s.de-s.eta>5?Math.round(s.de-s.eta):0});
   t+=+v.vb;if(v.voltou)t=minu(v.voltou);v.ret=t;ant[v.e]=t})}
-const endereco=s=>`${s.rua}${s.bai?' - '+s.bai:''}, Recife - PE`;
+const endereco=s=>s.end||`${s.rua}${s.bai?' - '+s.bai:''}, Recife - PE`;
 const linkMaps=s=>'https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination='+encodeURIComponent(endereco(s));
 const linkWaze=s=>s.lat!=null?`https://waze.com/ul?ll=${s.lat},${s.lng}&navigate=yes`:'https://waze.com/ul?navigate=yes&q='+encodeURIComponent(endereco(s));
 // rota completa da saída: antes de sair mostra a partir da loja; na rua, só o que falta, a partir de onde o entregador está
-const linkRota=(v,pd)=>{const u=new URLSearchParams({api:1,travelmode:'two-wheeler'}),tudo=pd.length==v.st.length;if(!v.saiu)u.set('origin','Rua Santo Elias, 261 - Espinheiro, Recife - PE');
+const linkRota=(v,pd)=>{const u=new URLSearchParams({api:1,travelmode:'two-wheeler'}),tudo=pd.length==v.st.filter(s=>s.status!='cancelada').length;if(!v.saiu)u.set('origin','Rua Santo Elias, 261 - Espinheiro, Recife - PE');
  if(tudo&&v.maps){new URL(v.maps).searchParams.forEach((x,k)=>{if(k=='destination'||k=='waypoints')u.set(k,x)})}
  else{const e=[];pd.forEach(s=>{const x=endereco(s);if(!e.includes(x))e.push(x)});u.set('destination',e.pop());if(e.length)u.set('waypoints',e.join('|'))}
  return 'https://www.google.com/maps/dir/?'+u};
