@@ -30,6 +30,7 @@ const linkRota=(v,pd)=>{const u=new URLSearchParams({api:1,travelmode:'two-wheel
  if(tudo&&v.maps){new URL(v.maps).searchParams.forEach((x,k)=>{if(k=='destination'||k=='waypoints')u.set(k,x)})}
  else{const e=[];pd.forEach(s=>{const x=endereco(s);if(!e.includes(x))e.push(x)});u.set('destination',e.pop());if(e.length)u.set('waypoints',e.join('|'))}
  return 'https://www.google.com/maps/dir/?'+u};
+const livre=s=>s.de==0&&s.ate==1440; // dia montado só pela eficiência do trajeto, sem horário combinado
 const dur=m=>m<60?m+' min':Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
 function iniciar(){const m=location.hash.match(/^#([ep])=([\w-]{8,})$/);
  if(!m){$('app').innerHTML='<div class="ent"><header><h1>Entregas Pacha Mama</h1></header><div class="card"><h2>Abra pelo seu link</h2><p>Use o link completo que a padaria enviou no WhatsApp.</p></div></div>';return}
