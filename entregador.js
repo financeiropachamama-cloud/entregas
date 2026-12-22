@@ -1,10 +1,12 @@
 function Entregador(T){
  const K='ent-'+T.slice(0,10),ler=(k,d)=>{try{return JSON.parse(localStorage.getItem(K+k))??d}catch(e){return d}},gravar=(k,v)=>{try{localStorage.setItem(K+k,JSON.stringify(v));return true}catch(e){return false}};
- let D=ler('d',null),fila=ler('f',[]),pos=null,gps='',tela='rota',alvo=null,F={},carga=ler('c',{}),on=true,enviando=false,ultPos=0;
+ let D=ler('d',null),fila=ler('f',[]),pos=null,gps='',tela='rota',alvo=null,F={},carga=ler('c',{}),on=true,enviando=false,ultPos=0,mudou=0;
  const app=$('app'),agora=()=>new Date().toISOString();
  // aplica no aparelho o que ainda não chegou ao servidor
  function aplicar(){if(!D)return;fila.forEach(q=>{const a=q.a;D.saidas.forEach(v=>{if(q.f=='ent_saida'&&v.id==a.p_id)v[a.p_acao]=v[a.p_acao]||a.p_em;v.st.forEach(s=>{if(s.id!=a.p_id||q.f=='ent_saida')return;if(q.f=='ent_chegou')s.chegou=s.chegou||a.p_em;if(q.f=='ent_concluir'){s.status=a.p_status;s.feito=a.p_em;s.chegou=s.chegou||a.p_em}})})})}
- async function buscar(){try{D=await rpc('ent_rota',{p_t:T});on=true;gravar('d',D);aplicar()}catch(e){if(e.rede)on=false;else if(e.message=='link_invalido'){app.innerHTML='<div class="ent"><header><h1>Entregas Pacha Mama</h1></header><div class="card"><h2>Link inválido</h2><p>Peça um novo link à padaria.</p></div></div>';D=null;return}}if(tela=='rota')ver()}
+ // a saída na rua vem primeiro; senão, a próxima na ordem que a padaria definiu
+ const vale=v=>v.st.some(s=>s.status!='cancelada'),prox=()=>D?.saidas.find(v=>!v.saiu&&vale(v)),atual=()=>D.saidas.find(v=>v.saiu&&!v.voltou&&vale(v))||prox();
+ async function buscar(){try{const velha=prox();D=await rpc('ent_rota',{p_t:T});on=true;aplicar();const nova=prox(),ainda=velha&&D.saidas.find(v=>v.id==velha.id&&!v.saiu&&vale(v));if(nova&&ainda&&nova.id!=velha.id){mudou=nova.id;velha.st.forEach(s=>delete carga[s.id]);gravar('c',carga);toast('A padaria mudou a ordem das saídas.')}gravar('d',D)}catch(e){if(e.rede)on=false;else if(e.message=='link_invalido'){app.innerHTML='<div class="ent"><header><h1>Entregas Pacha Mama</h1></header><div class="card"><h2>Link inválido</h2><p>Peça um novo link à padaria.</p></div></div>';D=null;return}}if(tela=='rota')ver()}
  function por(f,a){fila.push({f,a:{p_t:T,...a}});if(!gravar('f',fila))toast('Memória cheia: não feche esta página até enviar.');aplicar();enviar()}
  async function enviar(){if(enviando||!fila.length)return;enviando=true;
   while(fila.length){const q=fila[0];try{await rpc(q.f,q.a);on=true;fila.shift();gravar('f',fila)}catch(e){if(e.rede){on=false;break}fila.shift();gravar('f',fila);toast(msgErro(e));await new Promise(r=>setTimeout(r,300))}}
@@ -21,10 +23,10 @@ function Entregador(T){
   if(!D.saidas.length)h+='<div class="card"><h2>Nenhuma entrega</h2><p>Quando a padaria montar sua rota, ela aparece aqui.</p></div>';
   else{prever(D.saidas,D.cfg,D.dia==D.hoje);const fut=D.dia!=D.hoje;
    if(fut)h+=`<div class="aviso"><b>Sua rota é para ${diaBR(D.dia)}.</b> Hoje dá para olhar. Os botões liberam no dia.</div>`;
-   const v=D.saidas.find(v=>!v.voltou&&v.st.some(s=>s.status!='cancelada'));
+   const v=atual();
    if(!v)h+='<div class="card"><h2>Rota concluída</h2><p>Obrigado! Todas as saídas de hoje terminaram.</p></div>';
    else if(!v.saiu){const st=v.st.filter(s=>s.status!='cancelada'),c=st.every(s=>carga[s.id]);
-    h+=`<div class="card"><span class="tag">${v.j}ª saída, sair às ${hm(v.dep)}</span><h2>${esc(v.n)}</h2><p>Confira as ${st.length} sacolas e marque uma por uma:</p>${st.map((s,i)=>`<label class="chk"><input type="checkbox" data-carga="${s.id}" ${carga[s.id]?'checked':''}><span><b>${i+1}. ${esc(s.k)} ${esc(s.cli)}</b><br><span class="m">${esc(s.it)}</span></span></label>`).join('')}<a class="a cheio" style="margin-top:12px" target="_blank" rel="noopener" href="${esc(linkRota(v,st))}">Ver rota completa no Google Maps</a><button class="go gr cheio" id="sair" ${c&&!fut?'':'disabled'}>Saí da loja</button></div>`}
+    if(mudou==v.id)h+='<div class="aviso"><b>A ordem mudou.</b> Agora é esta saída. Confira as sacolas de novo.</div>';h+=`<div class="card"><span class="tag">${v.j}ª saída, sair às ${hm(v.dep)}</span><h2>${esc(v.n)}</h2><p>Confira as ${st.length} sacolas e marque uma por uma:</p>${st.map((s,i)=>`<label class="chk"><input type="checkbox" data-carga="${s.id}" ${carga[s.id]?'checked':''}><span><b>${i+1}. ${esc(s.k)} ${esc(s.cli)}</b><br><span class="m">${esc(s.it)}</span></span></label>`).join('')}<a class="a cheio" style="margin-top:12px" target="_blank" rel="noopener" href="${esc(linkRota(v,st))}">Ver rota completa no Google Maps</a><button class="go gr cheio" id="sair" ${c&&!fut?'':'disabled'}>Saí da loja</button></div>`}
    else{const st=v.st.filter(s=>s.status!='cancelada'),pd=st.filter(s=>!fim(s)),s=pd.find(s=>s.id==alvo)||pd[0];
     if(!s)h+=`<div class="card"><h2>Volte para a loja</h2><p>Você terminou a ${v.j}ª saída.</p><button class="verde gr cheio" id="voltar">Cheguei na loja</button></div>`;
     else{h+=`<div class="card"><span class="tag">Parada ${st.indexOf(s)+1} de ${st.length}</span> <span class="tag ${s.atraso?'bad':''}">${livre(s)?'previsto '+hm(s.eta):'combinado '+hm(s.de)+' às '+hm(s.ate)}</span>${s.cedo?' <span class="tag am">entrega antecipada</span>':''}<h2>${esc(s.cli)}</h2><p class="rua">${esc(s.rua)}</p><p>${esc(s.comp)}${s.comp?', ':''}${esc(s.bai)}</p><p class="m">${esc(s.ref)}</p><p class="m">${esc(s.it)}</p>${s.nota?`<div class="nota">${esc(s.nota)}</div>`:''}
@@ -47,7 +49,7 @@ function Entregador(T){
   const q=Math.round(c.width/26),l=[`Pedido ${F.s.k} - ${F.s.cli}`,new Date().toLocaleString('pt-BR',{timeZone:FUSO})+' - '+D.nome];x.fillStyle='#000a';x.fillRect(0,c.height-q*3.3,c.width,q*3.3);x.fillStyle='#fff';x.font=`bold ${q}px Arial`;l.forEach((t,i)=>x.fillText(t,q*.6,c.height-q*(1.95-i*1.3),c.width-q*1.2));
   let k=.62,d;do{d=c.toDataURL('image/jpeg',k);k-=.12}while(d.length>400000&&k>.2);return d}
  app.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b||b.disabled||!D)return;const d=b.dataset;
-  if(b.id=='sair'){const v=D.saidas.find(v=>!v.voltou&&!v.saiu&&v.st.some(s=>s.status!='cancelada'));por('ent_saida',{p_id:v.id,p_acao:'saiu',p_em:agora()});ver();ultPos=0;mandarPos()}
+  if(b.id=='sair'){const v=prox();por('ent_saida',{p_id:v.id,p_acao:'saiu',p_em:agora()});ver();ultPos=0;mandarPos()}
   else if(b.id=='voltar'){const v=D.saidas.find(v=>v.saiu&&!v.voltou);por('ent_saida',{p_id:v.id,p_acao:'voltou',p_em:agora()});alvo=null;ver()}
   else if(b.id=='cancela')ver();
   else if(d.chegou){por('ent_chegou',{p_id:+d.chegou,p_em:agora()});ver()}

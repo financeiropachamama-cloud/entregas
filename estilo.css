@@ -41,3 +41,4 @@ dialog{border:0;border-radius:16px;padding:18px;width:min(560px,94vw);max-height
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0}dt{color:var(--mut)}dd{margin:0;font-weight:700}
 .lk{display:grid;gap:8px;border-top:1px solid var(--lin);padding:14px 0}.frm{display:grid;gap:8px}
 @media(max-width:860px){.pnl{height:auto;display:block}#mapa{height:46vh;position:sticky;top:0;z-index:3}}
+.ord{display:flex;align-items:center;gap:8px;margin-top:8px;font-weight:700}.ord select{width:auto;flex:1;max-width:230px;min-height:38px;padding:6px 10px;font-size:14px;color:var(--ink);background:#fff}
