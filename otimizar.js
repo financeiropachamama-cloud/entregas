@@ -12,7 +12,7 @@ function otimizar(D,o){
  prever(rua,c,D.dia==D.hoje);
  const parado=D.saidas.filter(v=>!v.saiu&&v.st.some(s=>s.status=='pendente')).sort((a,b)=>a.e-b.e||a.j-b.j);
  // unidades: um pedido, ou pedidos do mesmo cliente que vão juntos
- const U=[];const novo=(s,v)=>{const f=fora.has(s.id);U.push({st:[s],f,o:f&&(!v||v.saiu)?-1:parado.indexOf(v),pr:f?o.pronto:s.pronto??-1,im:f||o.livres?-1:v.dep-FOLGA})};
+ const U=[];const novo=(s,v)=>{const f=fora.has(s.id);U.push({st:[s],f,o:f&&(!v||v.saiu)?-1:parado.indexOf(v),pr:f?o.pronto:s.pronto??-1,im:f||o.livres?-1:v.sp??v.dep-FOLGA})};
  parado.forEach(v=>{let ant=null;v.st.forEach(s=>{const f=fora.has(s.id);if(s.status!='pendente'&&!f){return}if(s.junto&&ant&&ant.f==f)ant.st.push(s);else{novo(s,v);ant=U[U.length-1]}})});
  D.saidas.forEach(v=>{if(v.saiu)v.st.forEach(s=>{if(fora.has(s.id)&&s.status!='entregue')novo(s,v)})});
  const n=U.length+1,M=new Float64Array(n*n),no=i=>i?U[i-1]:null,ult=u=>u.st[u.st.length-1];
@@ -37,6 +37,8 @@ function otimizar(D,o){
      const T=P[e].map(v=>({o:v.o,u:[...v.u]}));if(nova)T.push({o:-2-f,u:[f]});else T[k].u.push(f);const q=polir(e,T,new Set([nova?-2-f:T[k].o,...orig]))-q0;if(!m||q<m.q)m={q,e,T}}}
    if(!m)return null;P[m.e]=m.T}
   return{P,q:total(P)}}
+ // troca manual: a pessoa escolheu a saída; só procura a melhor posição dentro dela
+ function naSaida(id){const k=parado.findIndex(v=>v.id==id);if(k<0)return null;const e=parado[k].e,P=copia(base),v=P[e].find(v=>v.o==k);for(const f of U.map((u,i)=>i+1).filter(i=>U[i-1].f)){let m=null;for(let j=0;j<=v.u.length;j++){v.u.splice(j,0,f);const q=custo(e,P[e]);if(!m||q<m.q)m={q,j};v.u.splice(j,1)}v.u.splice(m.j,0,f)}return{P,q:total(P)}}
  // busca mais ampla: pode trocar pedidos entre saídas e entregadores
  function refazer(P0){let P=copia(P0),s=7;const R=()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},ri=k=>Math.floor(R()*k);
   let best=copia(P),qb=total(P);const N=70000;for(let volta=0;volta<3;volta++){P=copia(best);es.forEach(e=>{if(!P[e].some(v=>!v.u.length))P[e].push({o:-50-e,u:[]})});const C={};es.forEach(e=>C[e]=custo(e,P[e]));let q=es.reduce((a,e)=>a+C[e],0);
@@ -57,6 +59,7 @@ function otimizar(D,o){
  function montar(x,tipo){const out=[];let min=0,atr=0;const volta={};es.forEach(e=>{const det=[];custo(e,x.P[e],det);const ja=rua.filter(v=>v.e==e).length;det.forEach((v,k)=>{const st=[];v.L.forEach(p=>U[p.i-1].st.forEach((s,w)=>{const z=Math.round(p.z);st.push({id:s.id,k:s.k,cli:s.cli,bai:s.bai,rua:s.rua,end:s.end,f:U[p.i-1].f,lg:w?0:p.l,junto:w>0,eta:p.z,atraso:livre(s)?0:Math.max(0,z-s.ate)})}));const or=v.o>=0?parado[v.o]:null,mesma=or&&or.st.filter(s=>s.status=='pendente').map(s=>s.id).sort().join()==st.map(s=>s.id).sort().join();
     min+=v.vb+st.reduce((a,s)=>a+s.lg,0);atr+=st.filter(s=>s.atraso).length;out.push({id:or?.id??null,e,j:ja+k+1,era:or?{e:or.e,j:or.j,n:or.n}:null,n:mesma?or.n:nomeS(st),dep:v.dep,sp:v.sp,vb:v.vb,ret:v.ret,st});volta[e]=v.ret})});
   return{tipo,q:x.q,saidas:out,min:Math.round(min),atrasos:atr,volta,ch:out.map(v=>v.e+':'+(v.id||'n')+':'+v.st.map(s=>s.id)).join('|')}}
+ const m=o.alvo?naSaida(o.alvo):null;if(o.alvo)return{op:m?[montar(m,'manual')]:[],ajuste};
  const a=encaixar(),cabe=x=>es.every(e=>x.P[e].every(v=>v.u.reduce((n,i)=>n+U[i-1].st.length,0)<=Math.max(o.max,v.o>=0?parado[v.o].st.length:0))),L=[],bom=x=>x&&cabe(x)&&x.q<a.q+(x.so?600:200);if(cabe(a)){L.push(montar(a,'encaixe'));const r=refazer(a.P);if(r.q<a.q-10)L.push(montar(r,'refeita'))}
  es.forEach(e=>{const x=encaixar(e);if(x)x.so=1;if(bom(x))L.push(montar(x,'com'))});if(U.some(u=>u.f&&u.o>=0)){const x=encaixar(null,true);if(bom(x))L.push(montar(x,'esperar'))}
  const vis=new Set(),op=L.sort((x,y)=>x.q-y.q).filter(x=>!vis.has(x.ch)&&vis.add(x.ch)); const ed=x=>x.saidas.filter(v=>v.st.some(s=>s.f)).map(v=>v.e).join(),tres=[];for(const x of op)if(tres.length<2||tres.length<3&&!tres.some(y=>ed(y)==ed(x)))tres.push(x);op.splice(0,op.length,...tres);
