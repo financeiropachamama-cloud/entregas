@@ -68,3 +68,9 @@ function otimizar(D,o){
  return{op,hoje,ajuste,fimT,parado}}
 // retrato das saídas que ainda não começaram: o banco só aceita a mudança se nada mudou no meio do caminho
 const retrato=D=>D.saidas.filter(v=>!v.saiu&&v.st.some(s=>s.status=='pendente')).sort((a,b)=>a.e-b.e||a.j-b.j).map(v=>v.id+':'+v.st.filter(s=>s.status=='pendente').map(s=>s.id)).join('|');
+
+const medidor=cfg=>{const tm=cfg?.tempos||{};return(a,b)=>{const m=tm[(a.k||'L')+'>'+(b.k||'L')];if(m!=null)return m;if(a.lat==null||b.lat==null)return 12;const r=Math.PI/180,s=Math.sin((b.lat-a.lat)*r/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin((b.lng-a.lng)*r/2)**2,d=12742*Math.asin(Math.sqrt(s));return d<.03?0:Math.max(1,Math.round(.99*d+4.94*Math.sqrt(d)))}};
+// melhor ordem para uma lista de paradas saindo e voltando à padaria
+function melhorOrdem(st,cfg,t0){const LJ={lat:-8.04451,lng:-34.8939},T=medidor(cfg),c=cfg?.parada||8,custo=l=>{let p=LJ,t=t0,q=0;for(const s of l){const g=T(p,s);t+=g;q+=g;if(!(s.de==0&&s.ate==1440)&&t>s.ate+5)q+=25+t-s.ate;t+=c;p=s}return q+T(p,LJ)};
+ let l=[];for(const s of st){let m=null;for(let i=0;i<=l.length;i++){const x=[...l.slice(0,i),s,...l.slice(i)],q=custo(x);if(!m||q<m.q)m={q,x}}l=m.x}
+ let q=custo(l),ok=true;while(ok){ok=false;for(let i=0;i<l.length;i++)for(let j=0;j<l.length;j++){if(i==j)continue;let x=[...l];const[a]=x.splice(i,1);x.splice(j,0,a);let y=custo(x);if(y<q-.01){l=x;q=y;ok=true;continue}if(i<j){x=[...l.slice(0,i),...l.slice(i,j+1).reverse(),...l.slice(j+1)];y=custo(x);if(y<q-.01){l=x;q=y;ok=true}}}}return l}
