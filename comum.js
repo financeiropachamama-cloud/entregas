@@ -4,7 +4,7 @@ const hm=m=>String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(Math.round(m)
 const FUSO='America/Recife',hora=t=>t?new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:FUSO}):'';
 const horaS=t=>t?new Date(t).toLocaleTimeString('pt-BR',{timeZone:FUSO}):'',minu=t=>{const[a,b]=hora(t).split(':').map(Number);return a*60+b};
 const diaBR=d=>d?d.split('-').reverse().slice(0,2).join('/'):'';
-let tT;function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tT);tT=setTimeout(()=>e.hidden=true,4500)}
+let tT;function toast(t,ms){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(tT);tT=setTimeout(()=>e.hidden=true,ms||4500)}
 const ERR={link_invalido:'Este link não vale mais. Peça um novo à padaria.',numero_errado:'Este número não é deste cliente. Confira a sacola.',foto_obrigatoria:'Falta a foto.',saida_ja_saiu:'O entregador já saiu com essa saída.',dia_ja_comecou:'As entregas deste dia já começaram, não dá para importar por cima.',saida_invalida:'Esta saída já terminou ou não é de hoje.',parada_invalida:'Esta entrega mudou de entregador ou não é de hoje.',dados_incompletos:'Preencha número do pedido (4 ou mais dígitos), cliente e endereço.',ja_entregue:'Este pedido já foi entregue.',rota_mudou:'A rota mudou enquanto você escolhia. Calcule de novo.',nao_da_para_desfazer:'Não dá mais para desfazer: alguém já saiu ou a rota mudou depois.',horario_invalido:'Confira o horário.'};
 const msgErro=e=>ERR[e.message]||(e.rede?'Sem internet agora.':'Não deu certo: '+e.message);
 // as chamadas do entregador podem ser repetidas sem risco (o banco ignora reenvio), então uma queda de conexão ganha nova tentativa na hora
