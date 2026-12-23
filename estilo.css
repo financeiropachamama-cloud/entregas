@@ -70,3 +70,4 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:12px 0}dt{col
 #toast{inset:auto 12px 18px;border:0;width:auto}.rota .bar{margin:8px 0}.v.feita .acs.cl{padding-top:2px}
 .ps.ok{background:#f4faf5}.its{margin:6px 0;padding-left:20px;font-size:15px}.lnk{border:0;background:none;text-decoration:underline;font-weight:400;font-size:14px;min-height:40px;padding:6px 0;color:var(--mut)}
 .avi{padding:12px;border-left:6px solid var(--c);display:grid;gap:4px}.avi .acs{margin-top:6px}.avi .acs .a{min-height:46px}details{margin:10px 0}summary{cursor:pointer;padding:8px 0;font-weight:700}textarea{width:100%;border:1.5px solid #bba997;border-radius:10px;padding:12px;font:15px/1.45 Arial,Helvetica,sans-serif;color:var(--ink)}
+.ajuda{background:var(--am);border-radius:12px;padding:12px;margin-top:8px}.ajuda .dois{margin-top:8px}
